@@ -1,3 +1,3 @@
 # Spacer z Lunką
 
-Gra jest obecnie niedostępna.
+Gra otwiera się po podaniu hasła: https://vektoris-lab.github.io/lunka/
