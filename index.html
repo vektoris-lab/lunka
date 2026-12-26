@@ -2,14 +2,75 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<meta name="theme-color" content="#17221d">
 <meta name="robots" content="noindex">
-<title>Gra niedostępna</title>
+<title>Spacer z Lunką</title>
 <style>
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14202b; color: #f3efe6; font: 20px/1.5 system-ui, sans-serif; text-align: center; }
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#18221e;color:#fffef5;font:17px/1.5 system-ui,sans-serif}
+#lock{box-sizing:border-box;width:min(100%,360px);padding:24px;display:grid;gap:14px}
+#lock h1{font-size:26px;margin:0}
+#lock label{display:grid;gap:6px}
+#lock input,#lock button{box-sizing:border-box;width:100%;min-height:50px;font:inherit;border-radius:14px;padding:10px 16px}
+#lock input{background:#0f1613;color:inherit;border:1px solid #ffffff66}
+#lock button{background:#355742;color:#fff;border:0;font-weight:600;cursor:pointer}
+#lock button:disabled{opacity:.6}
+#lock :focus-visible{outline:3px solid #fff}
+#note{margin:0;min-height:1.5em}
 </style>
 </head>
 <body>
-<p>Gra jest obecnie niedostępna.</p>
+<form id="lock">
+<h1>Spacer z Lunką</h1>
+<label>Hasło<input id="pass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+<button id="go">Wejdź</button>
+<p id="note" role="status"></p>
+</form>
+<script>
+const LOCK={"salt":"WYPIEPrnUuIqgA7cjsODQQ==","rounds":2000000,"core":"338d0923da858fb9.bin"}
+{
+ const $=id=>document.getElementById(id),un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),MARK='luna-klucz'
+ const nativeFetch=window.fetch.bind(window),base=new URL('./',location.href)
+ const busy=t=>{$('note').textContent=t;$('go').disabled=true},idle=t=>{$('note').textContent=t;$('go').disabled=false}
+ const load=async name=>{const r=await nativeFetch(new URL('g/'+name,base));if(!r.ok)throw Error('HTTP '+r.status);return new Uint8Array(await r.arrayBuffer())}
+ // every file: 12 bytes of nonce, then AES-GCM
+ const open=(key,b)=>crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12)},key,b.subarray(12))
+ const derive=async pass=>{
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass.trim().toLowerCase()),'PBKDF2',false,['deriveBits'])
+  return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:un64(LOCK.salt),iterations:LOCK.rounds},k,256))
+ }
+ const store={get(){try{return localStorage.getItem(MARK)}catch{return null}},set(v){try{v?localStorage.setItem(MARK,v):localStorage.removeItem(MARK)}catch{}}}
+ let core
+ async function enter(bits){
+  const key=await crypto.subtle.importKey('raw',bits,'AES-GCM',false,['decrypt'])
+  core||=await load(LOCK.core)
+  let text
+  try{text=new TextDecoder().decode(await open(key,core))}catch{return false}
+  const {html,files,pics}=JSON.parse(text)
+  const read=async path=>open(key,await load(files[path][0]))
+  // The game asks for its files as before and gets them decrypted.
+  window.fetch=async(input,init)=>{
+   const u=new URL(input instanceof Request?input.url:input,base),path=u.origin===base.origin&&u.pathname.startsWith(base.pathname)?u.pathname.slice(base.pathname.length):''
+   return Object.hasOwn(files,path)?new Response(await read(path),{headers:{'content-type':files[path][1]}}):nativeFetch(input,init)
+  }
+  const urls={};await Promise.all(pics.map(async p=>{urls[p]=URL.createObjectURL(new Blob([await read(p)],{type:files[p][1]}))}))
+  window.lunaPic=p=>urls[p]
+  const page=new DOMParser().parseFromString(html,'text/html'),scripts=[...page.querySelectorAll('script')]
+  scripts.forEach(s=>s.remove())
+  document.head.replaceChildren(...page.head.childNodes);document.body.replaceChildren(...page.body.childNodes)
+  for(const s of scripts){const n=document.createElement('script');n.type=s.type;n.textContent=s.textContent;document.body.append(n)}
+  return true
+ }
+ $('lock').onsubmit=async e=>{
+  e.preventDefault();busy('Sprawdzam hasło…')
+  try{
+   const bits=await derive($('pass').value)
+   if(await enter(bits))store.set(btoa(String.fromCharCode(...bits)));else{idle('Złe hasło. Spróbuj jeszcze raz.');$('pass').select()}
+  }catch(err){console.warn(err);idle('Nie udało się wczytać gry. Sprawdź połączenie i spróbuj jeszcze raz.')}
+ }
+ const saved=store.get()
+ if(saved){busy('Otwieram grę…');(async()=>{try{if(!await enter(un64(saved))){store.set();idle('Podaj hasło.')}}catch(err){console.warn(err);idle('Nie udało się wczytać gry. Podaj hasło i spróbuj jeszcze raz.')}})()}
+}
+</script>
 </body>
 </html>
