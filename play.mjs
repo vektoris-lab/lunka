@@ -12,6 +12,7 @@ import {benchmark,report} from './bench.mjs'
 import {props,winterBoxes} from './xmas.mjs'
 import {plain,tidy,fromOldOutfit} from './salon.mjs'
 import {creator} from './creator.mjs'
+import {visits} from './visits.mjs'
 const $=id=>document.getElementById(id),el=$('stage'),out=$('readout'),s=$('start'),selector=$('quality'),query=new URLSearchParams(location.search)
 let cv=$('screen3'),n=0,steps=28,playing=false,testing=false,hard=false,skip=1,count=0,draw,p,note='',noteUntil=0
 let quality='flow',xmas=false,night=true,look=plain(),closet=false,baseBoxes=[]
@@ -20,6 +21,7 @@ if(query.has('pora'))night=query.get('pora')!=='dzien'
 try{xmas=localStorage.getItem('luna-swieta')==='1';const o=localStorage.getItem('luna-wyglad'),v11=localStorage.getItem('luna-stroj');look=o?tidy(JSON.parse(o)):v11?fromOldOutfit(+v11):look}catch{}
 try{const saved=localStorage.getItem('luna-quality');if(Object.hasOwn(qualityMotion,saved))quality=saved}catch{}
 selector.value=quality
+visits($('visits'))
 const status=()=>{if(!playing)s.textContent='Spacer z Lunką  ·  '+Math.min(99,Math.round(100*++n/steps))+'%'}
 const fail=e=>{
  el.classList.remove('walk');s.disabled=false;s.textContent='Spróbuj jeszcze raz';s.onclick=()=>location.reload()
